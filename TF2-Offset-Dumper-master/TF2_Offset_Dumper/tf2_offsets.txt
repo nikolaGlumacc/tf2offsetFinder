@@ -1,0 +1,25 @@
+[TF2 Offset Dump | 2/5/2026 19:59:36] 
+
+dwLocalPlayer : 0xB00F30
+dwEntityList : 0x1120690
+dwViewMatrix : 0x2F11C
+dwBackstabReady : 0xC5C
+
+dwDuck : 0x0
+dwLeft : 0x0
+dwRight : 0x0
+
+dwMoveLeft : 0x0
+dwMoveRight : 0x0
+dwMoveForward : 0x0
+dwMoveBackwards : 0x0
+
+dwJump : 0x0
+dwAttack : 0x0
+dwAttack2 : 0x0
+
+dwGetMaxClients : 0x0
+dwIsInGame : 0x0
+dwIsConnected : 0x0
+dwGlowObjectManager : 0x0
+dwViewAngles : 0x0
