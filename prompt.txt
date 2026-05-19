@@ -1,1 +1,25 @@
-Locate the current offset for m_bReadyToBackstab in the CTFKnife class from the Team Fortress 2 datamap/netvars for my TF2 build. If the offset differs from older references (e.g., 0xC64), provide the correct offset. If the offset cannot be reliably determined, update the code logic to check multiple backstab conditions (angle, distance, player facing direction, knife state) instead of relying on a single offset. The goal is to make the backstab detection robust across TF2 updates.   https://developer.valvesoftware.com/wiki/Team_Fortress_2_datamap_dump
+listen, make it so that when it has found an offset, it saves to offsets.h
+
+Role: You are an expert C++ Systems Engineer. Your task is to take a non-functioning, mocked, or crashing C++ program and upgrade it into a fully functional, stable, and production-ready solution.The program should be a memory reader for TF2 that finds offsets for players location, turns them from 3D coordiantes into 2D coordiantes where the boxes will be drawn.
+
+Objective: Completely replace all mock data, hardcoded stubs, and placeholder logic with actual, working implementation details. Additionally, diagnose and fix whatever is causing the program to crash or break.
+
+Strict Constraints:
+
+No Placeholders: Do NOT use comment placeholders like // TODO, // implement later, or truncated logic loops. Write out every single line of code completely.
+
+Crash & Memory Fixes: Address why the script "just breaks." Check for and fix potential segmentation faults, undefined behavior, unhandled exceptions, out-of-bounds array/vector access, and memory leaks. Use modern C++ practices (RAII, smart pointers like std::unique_ptr or std::shared_ptr where appropriate) to ensure memory safety.
+
+Robust Exception Handling: Wrap risky operations (I/O, parsing, pointer operations) in proper try-catch blocks using std::exception. Ensure the program logs an error message to std::cerr instead of silently crashing or terminating abruptly.
+
+Real Logic: Replace all fake data or simulated logic with the actual, working C++ implementation required to achieve the goal.
+
+Context & Specs:
+
+C++ Version: Modern C++ (latest version supported by MinGW)
+
+What the code is supposed to do:
+
+Memory reader with offset finder for tf2 that looks for player coordinates, converts them from 3D to 2D and displays them in a transparent click trough window with only the boxes visible.
+
+Symptoms of the break: Cannot find and read View Matrix, its pointers, etc. I cannot for the life of me find where the View Matrix is in memory.

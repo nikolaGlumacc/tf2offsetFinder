@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/imgui-populate"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/0ade4c565cb90447d31aed6944256859/imgui-populate.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/65f4c583ff343661502967883af3da02/imgui-populate-complete.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-build.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-configure.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-download.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-install.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-mkdir.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-patch.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-test.rule"
+		},
+		{
+			"file" : "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"imgui-populate"
+		],
+		"name" : "imgui-populate"
+	}
+}

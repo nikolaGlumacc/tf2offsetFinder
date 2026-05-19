@@ -1,0 +1,3 @@
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/CMakeFiles/TF2_Memory_Reader.dir
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/CMakeFiles/ALL_BUILD.dir
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/CMakeFiles/ZERO_CHECK.dir

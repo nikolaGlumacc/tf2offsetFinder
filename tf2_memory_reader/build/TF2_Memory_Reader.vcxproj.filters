@@ -1,0 +1,54 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\main.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\memory\memory.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\memory\scanner.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\overlay\overlay.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui_draw.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui_widgets.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui_tables.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui_demo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\backends\imgui_impl_win32.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\backends\imgui_impl_dx11.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\src\imgui\imgui_internal.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\nikol\OneDrive\Desktop\tf2 offsets\tf2_memory_reader\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{471E20E9-03F0-3A59-A149-2A6E12BD9F83}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{6B97D8B4-9DD0-31CA-895B-6229F53D0D71}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,14 @@
+# Target labels
+ imgui-populate
+# Source files and their labels
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/imgui-populate
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/0ade4c565cb90447d31aed6944256859/imgui-populate.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/65f4c583ff343661502967883af3da02/imgui-populate-complete.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-build.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-configure.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-download.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-install.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-mkdir.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-patch.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-test.rule
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/52ab8d2e61c7cb45964ac87262215db6/imgui-populate-update.rule

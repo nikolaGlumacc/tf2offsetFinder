@@ -1,0 +1,3 @@
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/imgui-populate.dir
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/ALL_BUILD.dir
+C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/ZERO_CHECK.dir

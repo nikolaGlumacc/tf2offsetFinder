@@ -1,0 +1,10 @@
+^C:\USERS\NIKOL\ONEDRIVE\DESKTOP\TF2 OFFSETS\TF2_MEMORY_READER\BUILD\_DEPS\IMGUI-SUBBUILD\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" "-SC:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild" "-BC:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild" --check-stamp-file "C:/Users/nikol/OneDrive/Desktop/tf2 offsets/tf2_memory_reader/build/_deps/imgui-subbuild/CMakeFiles/generate.stamp"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
