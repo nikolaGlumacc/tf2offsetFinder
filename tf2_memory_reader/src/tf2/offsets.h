@@ -1,15 +1,15 @@
 #pragma once
 #include <cstdint>
 
-// Updated automatically by the memory reader
 namespace offsets {
-    inline uintptr_t dwEntityList = 0x10823A8;
-    inline uintptr_t dwLocalPlayer = 0x1081ED8;
-    inline uintptr_t dwViewMatrix = 0x460FF8;
+    inline uintptr_t dwEntityList      = 0x10833A8;
+    inline uintptr_t dwLocalPlayer     = 0x1082ED8;
+    inline uintptr_t dwViewMatrix      = 0x393F0C;
+    inline bool      bViewMatrixDirect = true;
 
-    // Netvars (Updated manually or via dumper)
-    inline uintptr_t m_iHealth = 0x108;
-    inline uintptr_t m_iTeamNum = 0x128;
-    inline uintptr_t m_vecOrigin = 0x4D4;
-    inline uintptr_t m_lifeState = 0x105;
+    inline uintptr_t m_iHealth      = 0x100;
+    inline uintptr_t m_lifeState    = 0x25F;
+    inline uintptr_t m_iTeamNum     = 0x120;
+    inline uintptr_t m_vecOrigin    = 0x138;
+    inline constexpr uintptr_t kEntityStride = 0x20;
 }

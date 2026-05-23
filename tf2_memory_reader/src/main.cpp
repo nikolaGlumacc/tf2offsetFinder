@@ -1,8 +1,10 @@
 #include <iostream>
 #include <thread>
 #include <vector>
+#include <chrono>
+#include <cmath>
 #include "memory/memory.h"
-#include <fstream> // For file operations
+#include <fstream>
 #include "memory/scanner.h"
 #include "overlay/overlay.h"
 #include "math/w2s.h"
@@ -13,274 +15,320 @@
 #include <imgui_impl_win32.h>
 #include <imgui_impl_dx11.h>
 
-// Global settings for the GUI
-bool g_ShowESP = true;
+bool g_ShowESP  = true;
 bool g_ShowMenu = true;
 
-void SaveOffsetsToHeader(uintptr_t entList, uintptr_t localPlayer, uintptr_t viewMatrix, uintptr_t clientBase, uintptr_t engineBase) {
-    std::cout << "[*] Persisting found offsets to tf2/offsets.h..." << std::endl;
-    try {
-        std::string filePath = "src/tf2/offsets.h";
-        std::ofstream file(filePath, std::ios::trunc);
-        
-        if (!file.is_open()) {
-            throw std::runtime_error("Could not open offsets.h for writing. Check path: " + filePath);
-        }
-
-        file << "#pragma once\n";
-        file << "#include <cstdint>\n\n";
-        file << "// Updated automatically by the memory reader\n";
-        file << "namespace offsets {\n";
-        file << "    inline uintptr_t dwEntityList = 0x" << std::hex << std::uppercase << entList << ";\n"; //
-        file << "    inline uintptr_t dwLocalPlayer = 0x" << std::hex << std::uppercase << localPlayer << ";\n"; //
-        file << "    inline uintptr_t dwViewMatrix = 0x" << std::hex << std::uppercase << viewMatrix << ";\n\n"; //
-        file << "    // Netvars (Updated manually or via dumper)\n";
-        file << "    inline uintptr_t m_iHealth = 0x108;\n";
-        file << "    inline uintptr_t m_iTeamNum = 0x128;\n";
-        file << "    inline uintptr_t m_vecOrigin = 0x4D4;\n";
-        file << "    inline uintptr_t m_lifeState = 0x105;\n";
-        file << "}\n";
-        
-        file.close();
-        std::cout << "[+] Offsets saved to tf2/offsets.h" << std::endl;
-    } catch (const std::exception& e) {
-        std::cerr << "[!] Failed to save offsets: " << e.what() << std::endl;
-    }
+bool LooksLikeViewMatrix(const float* m)
+{
+    auto finite = [](float f){ return std::isfinite(f) && f == f; };
+    for (int i = 0; i < 16; ++i)
+        if (!finite(m[i])) return false;
+    if (std::fabsf(m[3])        > 0.01f) return false;
+    if (std::fabsf(m[7])        > 0.01f) return false;
+    if (std::fabsf(m[15] - 1.f) > 0.05f) return false;
+    if (std::fabsf(m[0])        < 0.01f) return false;
+    if (std::fabsf(m[5])        < 0.01f) return false;
+    if (std::fabsf(m[0])        > 100.f) return false;
+    if (std::fabsf(m[5])        > 100.f) return false;
+    float tx = m[12], ty = m[13], tz = m[14];
+    if (tx == 0.f && ty == 0.f && tz == 0.f) return false;
+    return true;
 }
 
-int main() {
+// Hardcoded from brute-force scan last run
+static constexpr uintptr_t kViewMatrixOffset = 0x393f0c;
+
+int main()
+{
     Memory mem;
     std::cout << "--- TF2 64-bit Memory Reader & Overlay ---" << std::endl;
-    std::cout << "Looking for tf_win64.exe..." << std::endl;
+    std::cout << "Waiting for tf_win64.exe..." << std::endl;
 
-    while (!mem.Attach("tf_win64.exe")) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
+    while (!mem.Attach("tf_win64.exe"))
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-    std::cout << "[+] Attached to TF2 (64-bit)!" << std::endl;
-    
+    std::cout << "[+] Attached!" << std::endl;
+
     try {
         uintptr_t clientBase = mem.GetModuleBase("client.dll");
-        uint32_t clientSize = mem.GetModuleSize("client.dll");
+        uint32_t  clientSize = mem.GetModuleSize("client.dll");
         uintptr_t engineBase = mem.GetModuleBase("engine.dll");
-        uint32_t engineSize = mem.GetModuleSize("engine.dll");
-        
-        if (!clientBase) throw std::runtime_error("client.dll module base not found.");
-        if (!engineBase) throw std::runtime_error("engine.dll module base not found.");
 
-        uintptr_t foundEntList = 0, foundLocalPlayer = 0, foundViewMatrix = 0;
+        if (!clientBase) throw std::runtime_error("client.dll not found.");
+        if (!engineBase) throw std::runtime_error("engine.dll not found.");
 
         std::vector<uint8_t> clientDump(clientSize);
-        std::vector<uint8_t> engineDump(engineSize);
-        
-        std::cout << "[*] Scanning modules..." << std::endl;
-        if (!mem.ReadBytes(clientBase, clientDump.data(), clientSize)) 
-            throw std::runtime_error("Failed to read client.dll memory.");
-        if (!mem.ReadBytes(engineBase, engineDump.data(), engineSize)) 
-            throw std::runtime_error("Failed to read engine.dll memory.");
+        if (!mem.ReadBytes(clientBase, clientDump.data(), clientSize))
+            throw std::runtime_error("Failed to read client.dll.");
 
-        // --- Pattern Scanning for Critical Offsets ---
+        // Pattern scan entity list + local player
+        uintptr_t foundEntList     = offsets::dwEntityList;
+        uintptr_t foundLocalPlayer = offsets::dwLocalPlayer;
 
-        // dwEntityList: Robust 64-bit signature for IClientEntityList pointer
-        // dwEntityList: 48 8B 0D [RIP+Offset] 48 8B 01 48 FF 60 18 (IClientEntityList)
-        uintptr_t entListInst = PatternScanner::FindPattern(clientDump, "48 8B 0D ? ? ? ? 48 8B 01 48 FF 60 18");
-        if (entListInst) {
-            foundEntList = PatternScanner::ResolveRIP(mem, clientBase + entListInst, 3, 7) - clientBase; // RIP-relative address
-            std::cout << "[+] Found dwEntityList (RIP Resolved): 0x" << std::hex << foundEntList << std::dec << std::endl;
-        } else {
-            std::cerr << "[!] CRITICAL: dwEntityList signature failed. Using fallback." << std::endl;
-            foundEntList = offsets::dwEntityList;
+        {
+            uintptr_t inst = PatternScanner::FindPattern(clientDump,
+                "48 8B 0D ? ? ? ? 48 8B 01 48 FF 60 18");
+            if (inst)
+                foundEntList = PatternScanner::ResolveRIP(mem, clientBase + inst, 3, 7) - clientBase;
         }
-
-        // dwLocalPlayer: 48 8B 0D [RIP+Offset] 48 85 C9 74 06 48 8B 01 FF 50 20
-        uintptr_t localPlayerInst = PatternScanner::FindPattern(clientDump, "48 8B 0D ? ? ? ? 48 85 C9 74 06 48 8B 01 FF 50 20");
-        if (localPlayerInst) {
-            foundLocalPlayer = PatternScanner::ResolveRIP(mem, clientBase + localPlayerInst, 3, 7) - clientBase;
-            std::cout << "[+] Found dwLocalPlayer (RIP Resolved): 0x" << std::hex << foundLocalPlayer << std::dec << std::endl;
-        } else {
-            std::cerr << "[!] CRITICAL: dwLocalPlayer signature failed. Using fallback." << std::endl;
-            foundLocalPlayer = offsets::dwLocalPlayer;
+        {
+            uintptr_t inst = PatternScanner::FindPattern(clientDump,
+                "48 8B 0D ? ? ? ? 48 85 C9 74 06 48 8B 01 FF 50 20");
+            if (inst)
+                foundLocalPlayer = PatternScanner::ResolveRIP(mem, clientBase + inst, 3, 7) - clientBase;
         }
-
-        // --- Pattern Scanning for ViewMatrix (64-bit TF2) ---
-        // Common pattern for ViewMatrix in 64-bit Source games (MOV instruction)
-        uintptr_t viewMatrixInst = PatternScanner::FindPattern(engineDump, "48 8B 0D ? ? ? ? 48 8B D7");
-        if (viewMatrixInst) {
-            foundViewMatrix = PatternScanner::ResolveRIP(mem, engineBase + viewMatrixInst, 3, 7) - engineBase;
-            std::cout << "[+] Found dwViewMatrix (RIP Resolved): 0x" << std::hex << foundViewMatrix << std::dec << std::endl;
-        } else {
-            throw std::runtime_error("[!] CRITICAL: ViewMatrix signature failed. Cannot proceed without a valid ViewMatrix.");
-        }
-
-        SaveOffsetsToHeader(foundEntList, foundLocalPlayer, foundViewMatrix, clientBase, engineBase);
 
         clientDump.clear();
-        engineDump.clear();
 
-        Overlay overlay;
-        if (!overlay.Setup("Team Fortress 2")) {
-            throw std::runtime_error("Failed to setup overlay.");
+        std::cout << "[+] entList=0x"     << std::hex << foundEntList
+                  << " localPlayer=0x"   << foundLocalPlayer
+                  << " viewMatrix=0x"    << kViewMatrixOffset << std::dec << std::endl;
+
+        // ----------------------------------------------------------------
+        // ENTITY DIAGNOSTIC
+        // Read the first 10 entity slots and print raw values so we can
+        // see what offsets are actually correct.
+        // ----------------------------------------------------------------
+        std::cout << "\n=== ENTITY DIAGNOSTIC ===" << std::endl;
+
+        uintptr_t localPlayerPtr = mem.Read<uintptr_t>(clientBase + foundLocalPlayer);
+        std::cout << "[DBG] localPlayerPtr = 0x" << std::hex << localPlayerPtr << std::dec << std::endl;
+
+        // Print local player raw bytes to help find health/team/lifeState
+        if (localPlayerPtr > 0x10000)
+        {
+            std::cout << "\n[DBG] Local player raw offsets:" << std::endl;
+            // Print health candidates (int) at various offsets
+            for (int off = 0xF0; off <= 0x140; off += 4)
+            {
+                int val = mem.Read<int>(localPlayerPtr + off);
+                if (val > 0 && val <= 1000)
+                    std::cout << "  [0x" << std::hex << off << "] int=" << std::dec << val
+                              << "  (possible health/team/class?)" << std::endl;
+            }
+
+            // Print lifeState candidates (byte) near health
+            std::cout << "\n[DBG] Byte values near 0x100-0x140:" << std::endl;
+            for (int off = 0xF0; off <= 0x140; off += 1)
+            {
+                uint8_t val = mem.Read<uint8_t>(localPlayerPtr + off);
+                if (val == 0 || val == 1 || val == 2)
+                    std::cout << "  [0x" << std::hex << off << "] byte=" << std::dec << (int)val << std::endl;
+            }
+
+            // Print origin candidates (3 consecutive floats, plausible world coords)
+            std::cout << "\n[DBG] Scanning for origin (3 floats, world coords):" << std::endl;
+            for (int off = 0x100; off <= 0x200; off += 4)
+            {
+                float x = mem.Read<float>(localPlayerPtr + off + 0);
+                float y = mem.Read<float>(localPlayerPtr + off + 4);
+                float z = mem.Read<float>(localPlayerPtr + off + 8);
+                if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z) &&
+                    std::fabsf(x) > 10.f && std::fabsf(x) < 10000.f &&
+                    std::fabsf(y) > 10.f && std::fabsf(y) < 10000.f &&
+                    std::fabsf(z) > -500.f && std::fabsf(z) < 5000.f &&
+                    // All three should be non-zero
+                    !(x == 0.f && y == 0.f))
+                {
+                    std::cout << "  [0x" << std::hex << off << "] ("
+                              << x << ", " << y << ", " << z << ")" << std::dec << std::endl;
+                }
+            }
         }
 
-        // Setup Dear ImGui context
+        // Now check the entity list itself
+        std::cout << "\n[DBG] Entity list pointer: 0x" << std::hex
+                  << mem.Read<uintptr_t>(clientBase + foundEntList) << std::dec << std::endl;
+
+        uintptr_t entListPtr = mem.Read<uintptr_t>(clientBase + foundEntList);
+        std::cout << "\n[DBG] First 10 entity slots (stride 0x10, 0x18, 0x20):" << std::endl;
+
+        for (int stride : {0x10, 0x18, 0x20})
+        {
+            std::cout << "\n  -- Stride 0x" << std::hex << stride << " --" << std::dec << std::endl;
+            for (int i = 1; i <= 6; ++i)
+            {
+                uintptr_t addr = mem.Read<uintptr_t>(entListPtr + i * stride);
+                if (addr < 0x10000 || addr > 0x7FFFFFFFFFFFFull)
+                {
+                    std::cout << "  slot[" << i << "] = 0x" << std::hex << addr
+                              << " (invalid)" << std::dec << std::endl;
+                    continue;
+                }
+
+                int  health    = mem.Read<int>    (addr + offsets::m_iHealth);
+                int  team      = mem.Read<int>    (addr + offsets::m_iTeamNum);
+                uint8_t life   = mem.Read<uint8_t>(addr + offsets::m_lifeState);
+                float ox       = mem.Read<float>  (addr + offsets::m_vecOrigin + 0);
+                float oy       = mem.Read<float>  (addr + offsets::m_vecOrigin + 4);
+                float oz       = mem.Read<float>  (addr + offsets::m_vecOrigin + 8);
+
+                std::cout << "  slot[" << i << "] addr=0x" << std::hex << addr << std::dec
+                          << " hp=" << health << " team=" << team
+                          << " life=" << (int)life
+                          << " pos=(" << ox << "," << oy << "," << oz << ")"
+                          << std::endl;
+            }
+        }
+
+        std::cout << "=== END ENTITY DIAGNOSTIC ===\n" << std::endl;
+
+        // ----------------------------------------------------------------
+        // Overlay & ImGui
+        // ----------------------------------------------------------------
+        Overlay overlay;
+        if (!overlay.Setup("Team Fortress 2"))
+            throw std::runtime_error("Overlay setup failed.");
+
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO(); (void)io;
         ImGui::StyleColorsDark();
 
-        // Setup Platform/Renderer backends (Assuming overlay provides these)
-        ImGui_ImplWin32_Init(overlay.GetHwnd()); 
+        ImGui_ImplWin32_Init(overlay.GetHwnd());
         ImGui_ImplDX11_Init(overlay.GetDevice(), overlay.GetDeviceContext());
-
-        // Fix: Tell ImGui the size of the whole screen
         io.DisplaySize = ImVec2((float)overlay.GetWidth(), (float)overlay.GetHeight());
 
-        std::cout << "[*] System Ready. Starting render loop..." << std::endl;
+        std::cout << "[*] Render loop starting..." << std::endl;
 
         int frameCount = 0;
-        int aliveCount = 0; // Declare here so it persists and is accessible by ImGui
-        while (true) {
-            ViewMatrix matrix = {};
-            uintptr_t localPlayerPtr = 0;
-            uintptr_t matrixPtr = 0;
-            uintptr_t entityListPtr = 0;
-            int currentFrameAliveCount = 0;
-            bool isLocalPlayerValid = false;
+        int aliveCount = 0;
 
-            overlay.SetClickThrough(!g_ShowMenu); // Fix: Set click-through based on menu visibility
+        while (true)
+        {
+            uintptr_t localPlayerPtr2 = mem.Read<uintptr_t>(clientBase + foundLocalPlayer);
+            bool lpValid = (localPlayerPtr2 > 0x10000 && localPlayerPtr2 < 0x7FFFFFFFFFFFFull);
 
-            overlay.StartRender(); // Usually clears the target
-
-            // Start the Dear ImGui frame
-            ImGui_ImplDX11_NewFrame();
-            ImGui_ImplWin32_NewFrame();
-            ImGui::NewFrame();
-
-            // Toggle Menu interaction with the Insert key
-            if (ImGui::IsKeyPressed(ImGuiKey_Insert, false)) {
-                g_ShowMenu = !g_ShowMenu;
-                overlay.SetClickThrough(g_ShowMenu);
+            ViewMatrix matrix{};
+            bool matrixValid = false;
+            {
+                matrix      = mem.Read<ViewMatrix>(engineBase + kViewMatrixOffset);
+                matrixValid = LooksLikeViewMatrix(matrix.matrix);
             }
 
-            // 1. Setup Full-Screen Overlay Window
-            const ImGuiViewport* viewport = ImGui::GetMainViewport();
-            ImGui::SetNextWindowPos(viewport->Pos);
-            ImGui::SetNextWindowSize(viewport->Size);
-            ImGui::SetNextWindowBgAlpha(0.0f); // Make background fully transparent
+            int currentAlive = 0;
+            struct BoxInfo { float sx, sy, bx, by; };
+            static BoxInfo boxes[33];
 
-            ImGuiWindowFlags overlay_flags = ImGuiWindowFlags_NoDecoration | 
-                                             ImGuiWindowFlags_NoInputs | 
-                                             ImGuiWindowFlags_NoMove | 
-                                             ImGuiWindowFlags_NoResize | 
-                                             ImGuiWindowFlags_NoSavedSettings | 
-                                             ImGuiWindowFlags_NoBringToFrontOnFocus;
-
-            if (ImGui::Begin("##FullScreenOverlay", nullptr, overlay_flags))
+            if (g_ShowESP && matrixValid && lpValid)
             {
-                ImDrawList* drawList = ImGui::GetWindowDrawList();
-
-                // --- Diagnostic Overlay ---
-                drawList->AddRectFilled({ 5, 5 }, { 15, 15 }, (foundEntList != 0) ? IM_COL32(0, 255, 0, 255) : IM_COL32(255, 0, 0, 255));
-                
-                drawList->AddRectFilled({ 20, 5 }, { 30, 15 }, (foundViewMatrix != 0) ? IM_COL32(0, 0, 255, 255) : IM_COL32(255, 165, 0, 255));
-
-                localPlayerPtr = (foundLocalPlayer != 0) ? mem.Read<uintptr_t>(clientBase + foundLocalPlayer) : 0;
-                isLocalPlayerValid = (localPlayerPtr != 0 && localPlayerPtr < 0x7FFFFFFFFFFF);
-                drawList->AddRectFilled({ 35, 5 }, { 45, 15 }, isLocalPlayerValid ? IM_COL32(0, 255, 0, 255) : IM_COL32(255, 0, 0, 255));
-
-                // Visual Debug: White dots for every alive entity found in memory
-                for (int i = 0; i < aliveCount; i++)
-                    drawList->AddRectFilled({ 5.0f + (i * 4.0f), 20.0f }, { 7.0f + (i * 4.0f), 22.0f }, IM_COL32(255, 255, 255, 255));
-
-                // 2. Logic and ESP Drawing
-                // Process logic only if local player is valid and view matrix is found
-                if (foundViewMatrix != 0 && isLocalPlayerValid)
+                uintptr_t entList2 = mem.Read<uintptr_t>(clientBase + foundEntList);
+                if (entList2 > 0x10000)
                 {
-                    // The foundViewMatrix offset points to a pointer to the actual ViewMatrix.
-                    // We need to read the value at that address to get the true ViewMatrix address.
-                    uintptr_t viewMatrixPointerAddress = engineBase + foundViewMatrix;
-                    uintptr_t actualViewMatrixAddress = mem.Read<uintptr_t>(viewMatrixPointerAddress);
-                    if (actualViewMatrixAddress)
+                    for (int i = 1; i <= 32; ++i)
                     {
-                        matrix = mem.Read<ViewMatrix>(actualViewMatrixAddress);
+                        uintptr_t entityAddr = mem.Read<uintptr_t>(
+                            entList2 + (uintptr_t)(i * (int)offsets::kEntityStride));
 
-                        // Skip entity loop if ESP is disabled via GUI
-                        if (g_ShowESP)
+                        if (!entityAddr || entityAddr == localPlayerPtr2) continue;
+                        if (entityAddr < 0x10000 || entityAddr > 0x7FFFFFFFFFFFFull) continue;
+
+                        int     lifeState = mem.Read<uint8_t>(entityAddr + offsets::m_lifeState);
+                        int     health    = mem.Read<int>    (entityAddr + offsets::m_iHealth);
+                        Vector3 origin    = mem.Read<Vector3>(entityAddr + offsets::m_vecOrigin);
+
+                        if (lifeState != 0)               continue;
+                        if (health <= 0 || health > 1000) continue;
+
+                        float ox = origin.x, oy = origin.y, oz = origin.z;
+                        if (ox == 0.f && oy == 0.f && oz == 0.f) continue;
+                        if (ox < -32768.f || ox > 32768.f)       continue;
+                        if (oy < -32768.f || oy > 32768.f)       continue;
+                        if (oz < -32768.f || oz > 32768.f)       continue;
+
+                        Vector3 headPos = { ox, oy, oz + 75.f };
+                        Vector2 screenFeet, screenHead;
+
+                        if (WorldToScreen(origin,  screenFeet, matrix, overlay.GetWidth(), overlay.GetHeight()) &&
+                            WorldToScreen(headPos, screenHead, matrix, overlay.GetWidth(), overlay.GetHeight()))
                         {
-                            // In 64-bit, we must read the pointer to the entity list first
-                            entityListPtr = mem.Read<uintptr_t>(clientBase + foundEntList);
-                            if (entityListPtr)
-                            {
-                                currentFrameAliveCount = 0;
-                                for (int i = 1; i <= 32; i++) {
-                                    uintptr_t entityAddr = mem.Read<uintptr_t>(entityListPtr + (i * 0x10));
-                                    if (!entityAddr || entityAddr == localPlayerPtr) continue;
-
-                                    Entity ent;
-                                    ent.health = mem.Read<int>(entityAddr + offsets::m_iHealth);
-                                    ent.team = mem.Read<int>(entityAddr + offsets::m_iTeamNum);
-                                    ent.lifeState = mem.Read<int>(entityAddr + offsets::m_lifeState);
-                                    ent.origin = mem.Read<Vector3>(entityAddr + offsets::m_vecOrigin);
-
-                                    if (ent.health <= 0 || ent.lifeState != 0 || ent.health > 1000) continue; 
-                                    
-                                    currentFrameAliveCount++;
-                                    ImU32 color = IM_COL32(255, 255, 255, 255);
-                                    
-                                    Vector3 headPos = ent.origin;
-                                    headPos.z += 75.0f;
-
-                                    Vector2 screenBottom, screenTop;
-
-                                    if (WorldToScreen(ent.origin, screenBottom, matrix, (int)overlay.GetWidth(), (int)overlay.GetHeight()) &&
-                                        WorldToScreen(headPos, screenTop, matrix, (int)overlay.GetWidth(), (int)overlay.GetHeight())) {
-                                        
-                                        float height = screenBottom.y - screenTop.y;
-                                        float width = height / 2.0f;
-
-                                        drawList->AddRect(
-                                            { screenTop.x - (width / 2.0f), screenTop.y },
-                                            { screenTop.x + (width / 2.0f), screenBottom.y },
-                                            color,
-                                            0.0f, 0, 2.0f
-                                        );
-                                    }
-                                }
-                                aliveCount = currentFrameAliveCount;
-                            }
+                            if (currentAlive < 32)
+                                boxes[currentAlive] = { screenHead.x, screenHead.y,
+                                                        screenFeet.x, screenFeet.y };
+                            ++currentAlive;
                         }
                     }
                 }
             }
+            aliveCount = currentAlive;
+
+            overlay.SetClickThrough(!g_ShowMenu);
+            overlay.StartRender();
+
+            ImGui_ImplDX11_NewFrame();
+            ImGui_ImplWin32_NewFrame();
+            ImGui::NewFrame();
+
+            if (ImGui::IsKeyPressed(ImGuiKey_Insert, false))
+                g_ShowMenu = !g_ShowMenu;
+
+            const ImGuiViewport* vp = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(vp->Pos);
+            ImGui::SetNextWindowSize(vp->Size);
+            ImGui::SetNextWindowBgAlpha(0.f);
+
+            ImGuiWindowFlags wf = ImGuiWindowFlags_NoDecoration
+                                | ImGuiWindowFlags_NoInputs
+                                | ImGuiWindowFlags_NoMove
+                                | ImGuiWindowFlags_NoResize
+                                | ImGuiWindowFlags_NoSavedSettings
+                                | ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+            if (ImGui::Begin("##overlay", nullptr, wf))
+            {
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+
+                dl->AddRectFilled({5,5},{15,15},
+                    foundEntList ? IM_COL32(0,255,0,255) : IM_COL32(255,0,0,255));
+                dl->AddRectFilled({20,5},{30,15},
+                    matrixValid  ? IM_COL32(0,0,255,255) : IM_COL32(255,165,0,255));
+                dl->AddRectFilled({35,5},{45,15},
+                    lpValid      ? IM_COL32(0,255,0,255) : IM_COL32(255,0,0,255));
+
+                for (int i = 0; i < aliveCount && i < 32; ++i)
+                {
+                    float sx = boxes[i].sx, sy = boxes[i].sy;
+                    float bx = boxes[i].bx, by = boxes[i].by;
+                    float h  = by - sy;
+                    float w  = h / 2.f;
+                    if (h < 5.f || h > 2000.f) continue;
+                    dl->AddRect({sx - w/2.f, sy}, {sx + w/2.f, by},
+                                IM_COL32(255,255,255,255), 0.f, 0, 2.f);
+                }
+            }
             ImGui::End();
 
-            if (g_ShowMenu) {
-                if (ImGui::Begin("TF2 64-bit Internal", &g_ShowMenu)) {
+            if (g_ShowMenu)
+            {
+                if (ImGui::Begin("TF2 64-bit Internal", &g_ShowMenu))
+                {
                     ImGui::Checkbox("Enable ESP Boxes", &g_ShowESP);
                     ImGui::Separator();
-                    ImGui::Text("Entities Alive: %d", aliveCount);
-                    ImGui::Text("Press INSERT to toggle menu");
+                    ImGui::Text("Entities alive : %d", aliveCount);
+                    ImGui::Text("MatValid       : %s", matrixValid ? "yes" : "no");
+                    ImGui::Text("LP ptr         : 0x%llX", (unsigned long long)localPlayerPtr2);
+                    ImGui::Text("INSERT = toggle menu");
                 }
                 ImGui::End();
             }
 
-            // Throttled Debug: Verify matrix values in console
-            if (frameCount++ % 1000 == 0) {
-                const float* rawMatrix = reinterpret_cast<const float*>(&matrix);
-                std::cout << "[DEBUG] Matrix[0]: " << rawMatrix[0] 
-                          << " | Matrix[15]: " << rawMatrix[15] 
-                          << " | Scanning entities..." << std::endl;
+            if (frameCount++ % 600 == 0)
+            {
+                std::cout << "[LIVE] LP=0x" << std::hex << localPlayerPtr2
+                          << " alive=" << std::dec << aliveCount
+                          << " matOK=" << matrixValid << std::endl;
             }
 
-            // Rendering ImGui
             ImGui::Render();
             ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+            overlay.EndRender();
 
-            overlay.EndRender(); // Usually presents the target
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
-    } catch (const std::runtime_error& e) {
-        std::cerr << "Runtime Error: " << e.what() << std::endl;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Fatal: " << e.what() << std::endl;
         system("pause");
         return 1;
     }
